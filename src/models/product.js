@@ -35,7 +35,7 @@ function validateProduct(data, isUpdate = false) {
   }
 
   if (data.price !== undefined) {
-    if (typeof data.price !== 'number' || data.price <= 0 || !Number.isInteger(data.price * 100)) {
+    if (typeof data.price !== 'number' || data.price <= 0 || !Number.isInteger(Math.round(data.price * 100))) {
       errors.push('price must be a positive number with up to 2 decimal places');
     }
   }
@@ -202,6 +202,7 @@ export const productModel = {
   delete: deleteProduct,
   restore,
   clear,
+  products,
   VALID_CATEGORIES,
   VALID_STATUSES
 };
