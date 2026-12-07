@@ -56,7 +56,7 @@ function validateProduct(data, isUpdate = false) {
 }
 
 function findAll(filters = {}) {
-  let result = Array.from(products.values());
+  let result = Array.from(products.values()).filter(p => p.archivedAt === null);
 
   if (filters.category) {
     result = result.filter(p => p.category === filters.category);
@@ -74,6 +74,11 @@ function findAll(filters = {}) {
     result = result.filter(p => p.price <= filters.maxPrice);
   }
 
+  if (filters.inStock !== undefined) {
+    const inStock = filters.inStock === 'true' || filters.inStock === true;
+    result = result.filter(p => inStock ? p.stock > 0 : p.stock === 0);
+  }
+
   if (filters.search) {
     const searchLower = filters.search.toLowerCase();
     result = result.filter(p =>
@@ -87,7 +92,11 @@ function findAll(filters = {}) {
 }
 
 function findById(id) {
-  return products.get(id) || null;
+  const product = products.get(id);
+  if (!product || product.archivedAt !== null) {
+    return null;
+  }
+  return product;
 }
 
 function findBySku(sku) {
@@ -118,7 +127,8 @@ function create(data) {
     price: Number(data.price.toFixed(2)),
     stock: data.stock || 0,
     status: data.status || 'active',
-    createdAt: new Date()
+    createdAt: new Date(),
+    archivedAt: null
   };
 
   products.set(product.id, product);
@@ -127,7 +137,7 @@ function create(data) {
 
 function update(id, patch) {
   const product = products.get(id);
-  if (!product) {
+  if (!product || product.archivedAt !== null) {
     return null;
   }
 
@@ -161,11 +171,22 @@ function update(id, patch) {
 
 function deleteProduct(id) {
   const product = products.get(id);
-  if (!product) {
+  if (!product || product.archivedAt !== null) {
     return false;
   }
-  products.delete(id);
+  product.archivedAt = new Date();
+  products.set(id, product);
   return true;
+}
+
+function restore(id) {
+  const product = products.get(id);
+  if (!product || product.archivedAt === null) {
+    return null;
+  }
+  product.archivedAt = null;
+  products.set(id, product);
+  return product;
 }
 
 function clear() {
@@ -179,6 +200,7 @@ export const productModel = {
   create,
   update,
   delete: deleteProduct,
+  restore,
   clear,
   VALID_CATEGORIES,
   VALID_STATUSES

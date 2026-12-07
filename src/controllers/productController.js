@@ -1,4 +1,5 @@
 import { productModel } from '../models/product.js';
+import { catchAsync } from '../middleware/catchAsync.js';
 
 function createResponse(success, data = null, error = null) {
   const response = { success };
@@ -7,79 +8,65 @@ function createResponse(success, data = null, error = null) {
   return response;
 }
 
-export async function getProducts(req, res, next) {
-  try {
-    const filters = {
-      category: req.query.category,
-      status: req.query.status,
-      minPrice: req.query.minPrice ? Number(req.query.minPrice) : undefined,
-      maxPrice: req.query.maxPrice ? Number(req.query.maxPrice) : undefined,
-      search: req.query.search
-    };
+export const getProducts = catchAsync(async (req, res) => {
+  const filters = {
+    category: req.query.category,
+    status: req.query.status,
+    minPrice: req.query.minPrice ? Number(req.query.minPrice) : undefined,
+    maxPrice: req.query.maxPrice ? Number(req.query.maxPrice) : undefined,
+    inStock: req.query.inStock,
+    search: req.query.search
+  };
 
-    const products = productModel.findAll(filters);
-    res.json(createResponse(true, products));
-  } catch (err) {
-    next(err);
+  const products = productModel.findAll(filters);
+  res.json(createResponse(true, products));
+});
+
+export const getProductById = catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const product = productModel.findById(id);
+
+  if (!product) {
+    return res.status(404).json(createResponse(false, null, 'Product not found'));
   }
-}
 
-export async function getProductById(req, res, next) {
-  try {
-    const { id } = req.params;
-    const product = productModel.findById(id);
+  res.json(createResponse(true, product));
+});
 
-    if (!product) {
-      return res.status(404).json(createResponse(false, null, 'Product not found'));
-    }
+export const createProduct = catchAsync(async (req, res) => {
+  const product = productModel.create(req.body);
+  res.status(201).json(createResponse(true, product));
+});
 
-    res.json(createResponse(true, product));
-  } catch (err) {
-    next(err);
+export const updateProduct = catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const product = productModel.update(id, req.body);
+
+  if (!product) {
+    return res.status(404).json(createResponse(false, null, 'Product not found'));
   }
-}
 
-export async function createProduct(req, res, next) {
-  try {
-    const product = productModel.create(req.body);
-    res.status(201).json(createResponse(true, product));
-  } catch (err) {
-    if (err.message.includes('sku must be unique') || err.message.includes('required') || err.message.includes('must be')) {
-      return res.status(400).json(createResponse(false, null, err.message));
-    }
-    next(err);
+  res.json(createResponse(true, product));
+});
+
+export const deleteProduct = catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const deleted = productModel.delete(id);
+
+  if (!deleted) {
+    return res.status(404).json(createResponse(false, null, 'Product not found'));
   }
-}
 
-export async function updateProduct(req, res, next) {
-  try {
-    const { id } = req.params;
-    const product = productModel.update(id, req.body);
+  res.json(createResponse(true, { message: 'Product deleted successfully' }));
+});
 
-    if (!product) {
-      return res.status(404).json(createResponse(false, null, 'Product not found'));
-    }
+export const restoreProduct = catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const product = productModel.restore(id);
 
-    res.json(createResponse(true, product));
-  } catch (err) {
-    if (err.message.includes('sku must be unique') || err.message.includes('must be')) {
-      return res.status(400).json(createResponse(false, null, err.message));
-    }
-    next(err);
+  if (!product) {
+    return res.status(404).json(createResponse(false, null, 'Product not found'));
   }
-}
 
-export async function deleteProduct(req, res, next) {
-  try {
-    const { id } = req.params;
-    const deleted = productModel.delete(id);
-
-    if (!deleted) {
-      return res.status(404).json(createResponse(false, null, 'Product not found'));
-    }
-
-    res.json(createResponse(true, { message: 'Product deleted successfully' }));
-  } catch (err) {
-    next(err);
-  }
-}
+  res.json(createResponse(true, product));
+});
