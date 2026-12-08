@@ -55,6 +55,17 @@ function validateProduct(data, isUpdate = false) {
   return errors;
 }
 
+/**
+ * Retrieves all non-archived products, optionally filtered.
+ * @param {Object} [filters={}] - Filter criteria
+ * @param {string} [filters.category] - Filter by category (electronics, clothing, food, books, other)
+ * @param {string} [filters.status] - Filter by status (active, inactive, discontinued)
+ * @param {number} [filters.minPrice] - Minimum price (inclusive)
+ * @param {number} [filters.maxPrice] - Maximum price (inclusive)
+ * @param {boolean|string} [filters.inStock] - true/false or "true"/"false": stock > 0 vs stock === 0
+ * @param {string} [filters.search] - Case-insensitive partial match on name, SKU, or description
+ * @returns {Array<Object>} Array of product objects (archived products excluded)
+ */
 function findAll(filters = {}) {
   let result = Array.from(products.values()).filter(p => p.archivedAt === null);
 
@@ -91,6 +102,12 @@ function findAll(filters = {}) {
   return result;
 }
 
+/**
+ * Retrieves a single product by its UUID.
+ * @param {string} id - Product UUID (v4)
+ * @returns {Object|null} Product object if found and not archived, otherwise null
+ * @throws Never throws; returns null for missing or archived products
+ */
 function findById(id) {
   const product = products.get(id);
   if (!product || product.archivedAt !== null) {
@@ -99,6 +116,13 @@ function findById(id) {
   return product;
 }
 
+/**
+ * Retrieves a single product by its SKU.
+ * @param {string} sku - Product SKU (unique identifier)
+ * @returns {Object|null} Product object if found (including archived), otherwise null
+ * @throws Never throws; returns null for missing products
+ * @note Does not exclude archived products — searches entire store
+ */
 function findBySku(sku) {
   for (const product of products.values()) {
     if (product.sku === sku) {
@@ -108,6 +132,22 @@ function findBySku(sku) {
   return null;
 }
 
+/**
+ * Creates a new product with auto-generated UUID and timestamps.
+ * @param {Object} data - Product data
+ * @param {string} data.name - Required, non-empty string
+ * @param {string} data.sku - Required, non-empty string; must be unique across all products
+ * @param {string} [data.description=''] - Optional description
+ * @param {string} [data.category='other'] - Must be one of: electronics, clothing, food, books, other
+ * @param {number} data.price - Required, positive number with up to 2 decimal places
+ * @param {number} [data.stock=0] - Optional, non-negative integer
+ * @param {string} [data.status='active'] - Must be one of: active, inactive, discontinued
+ * @returns {Object} The created product with id, createdAt, and archivedAt: null
+ * @throws {Error} If validation fails (missing required fields, invalid types, price <= 0, price > 2 decimals)
+ * @throws {Error} If SKU already exists ("sku must be unique")
+ * @note SKU uniqueness is enforced globally (including archived products)
+ * @note createdAt is set to current timestamp; archivedAt defaults to null
+ */
 function create(data) {
   const errors = validateProduct(data);
   if (errors.length > 0) {
@@ -135,6 +175,24 @@ function create(data) {
   return product;
 }
 
+/**
+ * Updates an existing product with partial data.
+ * @param {string} id - Product UUID (v4)
+ * @param {Object} patch - Fields to update (all optional)
+ * @param {string} [patch.name] - Non-empty string
+ * @param {string} [patch.sku] - Non-empty string; must remain unique if changed
+ * @param {string} [patch.description] - String or empty
+ * @param {string} [patch.category] - Must be one of: electronics, clothing, food, books, other
+ * @param {number} [patch.price] - Positive number with up to 2 decimal places
+ * @param {number} [patch.stock] - Non-negative integer
+ * @param {string} [patch.status] - Must be one of: active, inactive, discontinued
+ * @returns {Object|null} Updated product, or null if not found or archived
+ * @throws {Error} If validation fails (invalid types, price <= 0, price > 2 decimals)
+ * @throws {Error} If new SKU conflicts with existing product ("sku must be unique")
+ * @note id and createdAt are immutable — cannot be overwritten
+ * @note Archived products (archivedAt !== null) cannot be updated; returns null
+ * @note SKU uniqueness checked against all products including archived
+ */
 function update(id, patch) {
   const product = products.get(id);
   if (!product || product.archivedAt !== null) {
@@ -169,6 +227,15 @@ function update(id, patch) {
   return updated;
 }
 
+/**
+ * Soft-archives a product by setting archivedAt timestamp.
+ * @param {string} id - Product UUID (v4)
+ * @returns {boolean} true if product was archived, false if not found or already archived
+ * @throws Never throws
+ * @note Does not remove the record — sets archivedAt to current timestamp
+ * @note Archived products are excluded from findAll() and findById()
+ * @note findBySku() still returns archived products
+ */
 function deleteProduct(id) {
   const product = products.get(id);
   if (!product || product.archivedAt !== null) {
@@ -179,6 +246,14 @@ function deleteProduct(id) {
   return true;
 }
 
+/**
+ * Restores a previously archived product by clearing archivedAt.
+ * @param {string} id - Product UUID (v4)
+ * @returns {Object|null} Restored product with archivedAt: null, or null if not found or not archived
+ * @throws Never throws
+ * @note Only works on products with archivedAt !== null
+ * @note Restored products reappear in findAll() and findById()
+ */
 function restore(id) {
   const product = products.get(id);
   if (!product || product.archivedAt === null) {
@@ -189,6 +264,12 @@ function restore(id) {
   return product;
 }
 
+/**
+ * Clears all products from the in-memory store (testing utility).
+ * @returns {void}
+ * @throws Never throws
+ * @note For test isolation only — not for production use
+ */
 function clear() {
   products.clear();
 }
